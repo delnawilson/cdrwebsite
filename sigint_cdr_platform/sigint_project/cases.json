@@ -1,0 +1,88 @@
+{
+  "ca5bbcf0": {
+    "id": "ca5bbcf0",
+    "name": "case 1",
+    "created_at": "2026-05-14 16:09:06",
+    "filepath": "cases\\ca5bbcf0\\gayathri_call_dataset.csv",
+    "mapping": {
+      "date": "call_date",
+      "time": "time",
+      "duration": "call_duration",
+      "number": "caller_number",
+      "type": "status"
+    },
+    "columns": [
+      "call_date",
+      "time",
+      "caller_number",
+      "called_number",
+      "call_duration",
+      "call_cost",
+      "status"
+    ]
+  },
+  "3c8bcda4": {
+    "id": "3c8bcda4",
+    "name": "case 2",
+    "created_at": "2026-05-14 16:17:29",
+    "filepath": "cases\\3c8bcda4\\Delna_call_dataset.csv",
+    "mapping": {
+      "date": "call_date",
+      "time": "time",
+      "duration": "call_duration",
+      "number": "caller_number",
+      "type": "status"
+    },
+    "columns": [
+      "call_date",
+      "time",
+      "caller_number",
+      "called_number",
+      "call_duration",
+      "call_cost",
+      "status"
+    ]
+  },
+  "e1641f34": {
+    "id": "e1641f34",
+    "name": "case 3",
+    "created_at": "2026-05-14 16:19:59",
+    "filepath": "cases\\e1641f34\\Delna_call_dataset.csv",
+    "mapping": {
+      "date": "call_date",
+      "time": "time",
+      "duration": "call_duration",
+      "number": "caller_number",
+      "type": "status"
+    },
+    "columns": [
+      "call_date",
+      "time",
+      "caller_number",
+      "called_number",
+      "call_duration",
+      "call_cost",
+      "status"
+    ]
+  },
+  "239925b5": {
+    "id": "239925b5",
+    "name": "case 4",
+    "created_at": "2026-05-17 14:56:15",
+    "filepath": "cases\\239925b5\\call_dataset_formatted.csv",
+    "mapping": {
+      "date": "call_date",
+      "time": "call_time",
+      "duration": "call_duration",
+      "number": "called_number",
+      "type": "call_type"
+    },
+    "columns": [
+      "called_number",
+      "call_date",
+      "call_time",
+      "call_duration",
+      "call_type"
+    ]
+  }
+}

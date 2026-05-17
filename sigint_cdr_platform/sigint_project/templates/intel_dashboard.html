@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIGINT — Signal Intelligence Platform</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #07090d;
+      --bg1:      #0c0f16;
+      --bg2:      #111620;
+      --bg3:      #181d2b;
+      --border:   #1f2738;
+      --border2:  #2a3348;
+      --cyan:     #00d4ff;
+      --cyan2:    #007fa3;
+      --amber:    #f59e0b;
+      --red:      #ef4444;
+      --green:    #22c55e;
+      --text:     #c8d6e5;
+      --text2:    #7a92b0;
+      --text3:    #3d5270;
+      --mono:     'IBM Plex Mono', monospace;
+      --sans:     'IBM Plex Sans', sans-serif;
+    }
+
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg1); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+    /* ── HEADER ── */
+    #appHeader {
+      height: 48px; background: var(--bg1); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 24px; position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    }
+    .logo-mark {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .logo-hex {
+      width: 28px; height: 28px; position: relative;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      background: var(--cyan); display: flex; align-items: center; justify-content: center;
+    }
+    .logo-hex-inner {
+      width: 16px; height: 16px;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      background: var(--bg1);
+    }
+    .logo-text {
+      font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: 4px;
+      color: var(--cyan); text-transform: uppercase;
+    }
+    .header-status {
+      display: flex; align-items: center; gap: 16px; font-family: var(--mono); font-size: 11px; color: var(--text3);
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); display: inline-block; margin-right: 5px; animation: blink 2s infinite; }
+    @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+    .header-case-label { font-family: var(--mono); font-size: 11px; color: var(--text2); letter-spacing: 1px; }
+    #headerCaseBadge { display: none; align-items: center; gap: 8px; background: var(--bg2); border: 1px solid var(--border); padding: 3px 10px; border-radius: 2px; }
+    #headerCaseId { color: var(--cyan); letter-spacing: 2px; }
+
+    /* ── LANDING ── */
+    #landingPage {
+      display: flex; height: 100vh; padding-top: 48px;
+    }
+    #landingSidebar {
+      width: 220px; background: var(--bg1); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; padding: 24px 0; flex-shrink: 0;
+    }
+    .lnav-section { padding: 0 12px; margin-bottom: 8px; }
+    .lnav-label { font-family: var(--mono); font-size: 9px; letter-spacing: 3px; color: var(--text3); text-transform: uppercase; padding: 0 8px; margin-bottom: 6px; }
+    .lnav-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      border-radius: 3px; cursor: pointer; font-size: 13px; color: var(--text2);
+      transition: background 0.15s, color 0.15s; position: relative;
+    }
+    .lnav-item:hover { background: var(--bg2); color: var(--text); }
+    .lnav-item.active { background: rgba(0,212,255,0.08); color: var(--cyan); }
+    .lnav-item.active::before { content:''; position:absolute; left:0; top:0; bottom:0; width:2px; background:var(--cyan); border-radius:0 2px 2px 0; }
+    .lnav-icon { font-family: var(--mono); font-size: 11px; width: 18px; text-align: center; opacity: 0.7; }
+
+    #landingMain { flex: 1; overflow-y: auto; }
+
+    /* ── LANDING PANELS ── */
+    .landing-panel { display: none; padding: 40px 48px; max-width: 680px; }
+    .landing-panel.active { display: block; }
+
+    .panel-eyebrow { font-family: var(--mono); font-size: 10px; letter-spacing: 3px; color: var(--cyan2); text-transform: uppercase; margin-bottom: 8px; }
+    .panel-title { font-size: 26px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+    .panel-sub { font-size: 13px; color: var(--text2); margin-bottom: 32px; line-height: 1.6; }
+
+    .field-group { margin-bottom: 20px; }
+    .field-label { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--text3); text-transform: uppercase; margin-bottom: 6px; display: block; }
+    .field-input {
+      width: 100%; background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 3px; padding: 10px 14px; color: var(--text);
+      font-family: var(--mono); font-size: 13px; outline: none; transition: border-color 0.15s;
+    }
+    .field-input:focus { border-color: var(--cyan2); }
+    .field-input::placeholder { color: var(--text3); }
+
+    .btn-primary {
+      background: var(--cyan); color: var(--bg); font-family: var(--mono);
+      font-size: 12px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase;
+      padding: 10px 24px; border: none; border-radius: 2px; cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .btn-primary:hover { background: #33dbff; box-shadow: 0 0 16px rgba(0,212,255,0.3); }
+    .btn-ghost {
+      background: transparent; color: var(--text2); font-family: var(--mono);
+      font-size: 12px; letter-spacing: 1px; padding: 9px 20px;
+      border: 1px solid var(--border); border-radius: 2px; cursor: pointer; transition: all 0.15s;
+    }
+    .btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+    .btn-danger {
+      background: transparent; color: var(--red); font-family: var(--mono);
+      font-size: 11px; padding: 5px 12px; border: 1px solid rgba(239,68,68,0.3);
+      border-radius: 2px; cursor: pointer; transition: all 0.15s;
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.1); }
+    .btn-open {
+      background: rgba(0,212,255,0.1); color: var(--cyan); font-family: var(--mono);
+      font-size: 11px; padding: 5px 14px; border: 1px solid rgba(0,212,255,0.25);
+      border-radius: 2px; cursor: pointer; transition: all 0.15s; letter-spacing: 1px;
+    }
+    .btn-open:hover { background: rgba(0,212,255,0.2); }
+
+    .error-msg { font-family: var(--mono); font-size: 11px; color: var(--red); margin-top: 10px; }
+    .success-msg { font-family: var(--mono); font-size: 11px; color: var(--green); margin-top: 10px; }
+
+    /* Cases table */
+    .cases-table { width: 100%; border-collapse: collapse; }
+    .cases-table th { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--text3); text-transform: uppercase; padding: 8px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    .cases-table td { padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+    .cases-table tr:hover td { background: var(--bg2); }
+    .case-id-cell { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+    .status-badge { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; padding: 2px 8px; border-radius: 2px; background: rgba(34,197,94,0.1); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+    .case-name-cell { color: var(--text); font-weight: 500; }
+    .case-date-cell { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+    .cases-empty { font-family: var(--mono); font-size: 12px; color: var(--text3); text-align: center; padding: 60px 0; }
+    .table-wrap { background: var(--bg1); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 200; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--bg1); border: 1px solid var(--border2);
+      border-radius: 4px; padding: 28px; width: 380px;
+    }
+    .modal-title { font-family: var(--mono); font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+
+    /* ── DASHBOARD ── */
+    #dashboardPage { display: none; height: 100vh; padding-top: 48px; flex-direction: column; }
+
+    /* Horizontal tab strip */
+    #tabStrip {
+      background: var(--bg1); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 20px; height: 42px; flex-shrink: 0;
+      gap: 4px; overflow-x: auto;
+    }
+    .tab-btn {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+      padding: 7px 14px; border-radius: 2px; cursor: pointer; color: var(--text2);
+      border: 1px solid transparent; transition: all 0.15s; white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--bg2); }
+    .tab-btn.active { color: var(--cyan); border-color: rgba(0,212,255,0.3); background: rgba(0,212,255,0.06); }
+    .tab-sep { width: 1px; height: 20px; background: var(--border); margin: 0 8px; flex-shrink: 0; }
+
+    /* Metrics ribbon */
+    #metricsRibbon {
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .metric-cell {
+      padding: 12px 20px; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .metric-cell:last-child { border-right: none; }
+    .metric-label { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text3); }
+    .metric-value { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--text); }
+    .metric-value.cyan { color: var(--cyan); }
+    .metric-value.amber { color: var(--amber); }
+    .metric-value.red { color: var(--red); }
+    .metric-value.green { color: var(--green); }
+
+    /* Main workspace */
+    #workspace {
+      flex: 1; display: grid; grid-template-columns: 1fr 280px; overflow: hidden;
+    }
+    #mainPanel { overflow: hidden; display: flex; flex-direction: column; }
+    #rightRail { border-left: 1px solid var(--border); overflow-y: auto; display: flex; flex-direction: column; }
+
+    /* Panel inner */
+    .panel-inner {
+      flex: 1; overflow: hidden; display: flex; flex-direction: column;
+      background: var(--bg1); margin: 16px; border: 1px solid var(--border); border-radius: 3px;
+    }
+    .panel-head {
+      padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex;
+      align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .panel-head-title { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--text2); }
+    .panel-count { font-family: var(--mono); font-size: 11px; color: var(--text3); background: var(--bg2); padding: 2px 8px; border-radius: 2px; border: 1px solid var(--border); }
+    .panel-body { flex: 1; overflow: auto; }
+    .canvas-wrap { flex: 1; padding: 20px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .canvas-wrap canvas { max-height: 100%; }
+
+    /* Insights rail */
+    .rail-section { padding: 16px; border-bottom: 1px solid var(--border); }
+    .rail-label { font-family: var(--mono); font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--text3); margin-bottom: 12px; }
+    .rail-stat { margin-bottom: 10px; }
+    .rail-stat-key { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-bottom: 2px; }
+    .rail-stat-val { font-family: var(--mono); font-size: 14px; color: var(--cyan); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+    .rail-insight { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+    /* Records table */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { font-family: var(--mono); font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--text3); padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg1); z-index: 2; }
+    .data-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; color: var(--text); }
+    .data-table tr:hover td { background: var(--bg2); }
+    .type-pill { display: inline-block; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; padding: 2px 7px; border-radius: 2px; }
+    .type-call { background: rgba(0,212,255,0.1); color: var(--cyan); border: 1px solid rgba(0,212,255,0.2); }
+    .type-sms { background: rgba(245,158,11,0.1); color: var(--amber); border: 1px solid rgba(245,158,11,0.2); }
+    .type-missed { background: rgba(239,68,68,0.1); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+    .type-other { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+
+    /* Heatmap */
+    .hm-grid { display: grid; grid-template-columns: repeat(24,1fr); gap: 3px; padding: 16px 20px; }
+    .hm-cell { aspect-ratio: 1; border-radius: 2px; cursor: default; transition: filter 0.1s; }
+    .hm-cell:hover { filter: brightness(1.4); }
+    .hm-labels-x { display: flex; padding: 0 20px 0; gap: 3px; font-family: var(--mono); font-size: 8px; color: var(--text3); }
+    .hm-labels-x span { flex: 1; text-align: center; }
+    .hm-labels-y { display: flex; flex-direction: column; gap: 3px; padding: 16px 0; font-family: var(--mono); font-size: 8px; color: var(--text3); width: 64px; flex-shrink: 0; }
+    .hm-labels-y span { height: 100%; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
+    .hm-row { display: grid; grid-template-columns: repeat(24,1fr); gap: 3px; }
+    .hm-wrapper { display: flex; flex: 1; overflow: auto; }
+
+    /* Map */
+    #mapContainer { flex: 1; min-height: 0; }
+
+    /* Location rail controls */
+    .loc-file-zone { border: 1px dashed var(--border2); border-radius: 3px; padding: 18px; text-align: center; cursor: pointer; transition: border-color 0.15s; }
+    .loc-file-zone:hover { border-color: var(--cyan2); }
+    .loc-file-zone-text { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 1px; }
+
+    /* Back button */
+    #backBtn {
+      font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--text2); background: none; border: 1px solid var(--border); border-radius: 2px;
+      padding: 5px 12px; cursor: pointer; transition: all 0.15s; margin-left: 16px;
+    }
+    #backBtn:hover { border-color: var(--border2); color: var(--text); }
+
+    .loading-state { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; color: var(--text3); letter-spacing: 2px; }
+    .error-state { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; color: var(--red); }
+
+    /* Scan animation on load */
+    @keyframes scanline {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100vh); }
+    }
+    .scanline-overlay {
+      position: fixed; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(transparent, rgba(0,212,255,0.4), transparent);
+      z-index: 999; pointer-events: none;
+      animation: scanline 2s ease-out forwards;
+    }
+  </style>
+</head>
+<body>
+
+<div class="scanline-overlay"></div>
+
+<!-- ══════════════════════════ HEADER ══════════════════════════ -->
+<header id="appHeader">
+  <div class="logo-mark">
+    <div class="logo-hex"><div class="logo-hex-inner"></div></div>
+    <span class="logo-text">SIGINT</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div id="headerCaseBadge">
+      <span class="header-case-label">ACTIVE //</span>
+      <span id="headerCaseId"></span>
+      <button id="backBtn">← ALL CASES</button>
+    </div>
+  </div>
+  <div class="header-status">
+    <span><span class="status-dot"></span>SYSTEM ONLINE</span>
+    <span id="sysTime" style="color:var(--text2);"></span>
+  </div>
+</header>
+
+<!-- ══════════════════════════ LANDING ══════════════════════════ -->
+<div id="landingPage">
+  <nav id="landingSidebar">
+    <div class="lnav-section">
+      <div class="lnav-label">Operations</div>
+      <div class="lnav-item active" data-panel="new">
+        <span class="lnav-icon">+</span> New Investigation
+      </div>
+      <div class="lnav-item" data-panel="list">
+        <span class="lnav-icon">◈</span> Case Repository
+      </div>
+    </div>
+    <div class="lnav-section" style="margin-top:auto;">
+      <div class="lnav-label">Config</div>
+      <div class="lnav-item" data-panel="settings">
+        <span class="lnav-icon">⚙</span> API Credentials
+      </div>
+    </div>
+  </nav>
+
+  <main id="landingMain">
+    <!-- New Case -->
+    <div class="landing-panel active" id="panelNew">
+      <div class="panel-eyebrow">// INIT CASE</div>
+      <div class="panel-title">New Investigation</div>
+      <div class="panel-sub">Create a new CDR investigation workspace. Provide an identification label and upload the call data records file.</div>
+      <div class="field-group">
+        <label class="field-label">Case Identifier</label>
+        <input class="field-input" id="newCaseName" placeholder="e.g., OP_BLACKWATCH_001" autocomplete="off">
+      </div>
+      <button class="btn-primary" id="newCaseSubmitBtn">INITIALISE CASE →</button>
+      <div class="error-msg" id="newCaseError"></div>
+    </div>
+
+    <!-- Case List -->
+    <div class="landing-panel" id="panelList">
+      <div class="panel-eyebrow">// CASE REPOSITORY</div>
+      <div class="panel-title">Active Investigations</div>
+      <div class="panel-sub">Open an existing investigation or manage your case files.</div>
+      <div class="table-wrap">
+        <table class="cases-table">
+          <thead><tr><th>Case ID</th><th>Identifier</th><th>Status</th><th>Created</th><th></th></tr></thead>
+          <tbody id="caseListBody"><tr><td colspan="5" class="cases-empty">Loading repository...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="landing-panel" id="panelSettings">
+      <div class="panel-eyebrow">// CREDENTIALS</div>
+      <div class="panel-title">API Configuration</div>
+      <div class="panel-sub">Configure geolocation API credentials for cell-tower triangulation. Unwired Labs is used as primary, OpenCellID as fallback.</div>
+      <div class="field-group">
+        <label class="field-label">Unwired Labs Token</label>
+        <input class="field-input" id="settingsUnwiredToken" placeholder="ul_xxxxxxxxxxxx">
+      </div>
+      <div class="field-group">
+        <label class="field-label">OpenCellID Token</label>
+        <input class="field-input" id="settingsOpencellidToken" placeholder="pk.xxxxxxxxxxxxxxxx">
+      </div>
+      <button class="btn-primary" id="saveSettingsBtn">SAVE CREDENTIALS</button>
+      <div class="success-msg" id="settingsMsg"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ══════════════════════════ FILE UPLOAD MODAL ══════════════════════════ -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal-box">
+    <div class="modal-title">// ATTACH CDR FILE</div>
+    <div class="field-group">
+      <label class="field-label">CDR File (CSV or XLSX)</label>
+      <input class="field-input" type="file" id="caseFileInput" accept=".csv,.xlsx" style="padding:8px;">
+    </div>
+    <div class="error-msg" id="modalErrorMsg"></div>
+    <div class="modal-actions">
+      <button class="btn-primary" id="confirmCreateCase">CONFIRM & CREATE</button>
+      <button class="btn-ghost" id="cancelModal">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- hidden tower file input -->
+<input type="file" id="locTowerFile" style="display:none;" accept=".csv,.xlsx">
+
+<!-- ══════════════════════════ DASHBOARD ══════════════════════════ -->
+<div id="dashboardPage">
+
+  <!-- Tab strip -->
+  <div id="tabStrip">
+    <button class="tab-btn active" data-view="records">Records</button>
+    <button class="tab-btn" data-view="top_contacts">Top Contacts</button>
+    <button class="tab-btn" data-view="timeline">Timeline</button>
+    <button class="tab-btn" data-view="duration">Duration</button>
+    <div class="tab-sep"></div>
+    <button class="tab-btn" data-view="heatmap">Activity Map</button>
+    <button class="tab-btn" data-view="radar">Anomaly Radar</button>
+    <div class="tab-sep"></div>
+    <button class="tab-btn" data-view="map_view">Geo-Location</button>
+  </div>
+
+  <!-- Metrics ribbon -->
+  <div id="metricsRibbon">
+    <div class="metric-cell">
+      <span class="metric-label">Total Calls</span>
+      <span class="metric-value cyan" id="mCalls">—</span>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Unique Contacts</span>
+      <span class="metric-value" id="mContacts">—</span>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Talk Time (min)</span>
+      <span class="metric-value green" id="mMinutes">—</span>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Anomalies</span>
+      <span class="metric-value red" id="mAnomalies">—</span>
+    </div>
+    <div class="metric-cell">
+      <span class="metric-label">Peak Hour</span>
+      <span class="metric-value amber" id="mPeak">—</span>
+    </div>
+  </div>
+
+  <!-- Main workspace -->
+  <div id="workspace">
+    <div id="mainPanel">
+      <div class="loading-state" id="mainLoading">LOADING DATA...</div>
+      <div class="panel-inner" id="mainContent" style="display:none;"></div>
+    </div>
+    <div id="rightRail">
+      <div class="rail-section">
+        <div class="rail-label">Intelligence Feed</div>
+        <div id="railContent" style="color:var(--text3);font-family:var(--mono);font-size:11px;">Select a module to view insights.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  GLOBALS
+// ══════════════════════════════════════════
+let currentCaseId = null;
+let charts = {};
+
+// Live clock
+(function clock() {
+  const el = document.getElementById('sysTime');
+  function tick() { el.textContent = new Date().toLocaleTimeString('en-GB',{hour12:false}); }
+  tick(); setInterval(tick, 1000);
+})();
+
+// ══════════════════════════════════════════
+//  API HELPER
+// ══════════════════════════════════════════
+async function api(url, opts={}) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+function esc(s) {
+  if(!s) return '';
+  return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ══════════════════════════════════════════
+//  LANDING NAVIGATION
+// ══════════════════════════════════════════
+document.querySelectorAll('.lnav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const p = item.dataset.panel;
+    document.querySelectorAll('.lnav-item').forEach(i=>i.classList.remove('active'));
+    document.querySelectorAll('.landing-panel').forEach(el=>el.classList.remove('active'));
+    item.classList.add('active');
+    document.getElementById('panel'+p.charAt(0).toUpperCase()+p.slice(1))?.classList.add('active');
+    if(p==='list') fetchCaseList();
+    if(p==='settings') loadCredentials();
+  });
+});
+
+// ══════════════════════════════════════════
+//  SETTINGS
+// ══════════════════════════════════════════
+async function loadCredentials() {
+  try {
+    const d = await api('/api/load_token');
+    document.getElementById('settingsUnwiredToken').value = d.unwired_token || '';
+    document.getElementById('settingsOpencellidToken').value = d.opencellid_token || '';
+  } catch(e){}
+}
+document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+  const body = { unwired_token: document.getElementById('settingsUnwiredToken').value.trim(), opencellid_token: document.getElementById('settingsOpencellidToken').value.trim() };
+  const r = await fetch('/api/save_token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const msg = document.getElementById('settingsMsg');
+  if(r.ok) { msg.textContent = '✓ CREDENTIALS SAVED'; setTimeout(()=>msg.textContent='',3000); }
+  else { msg.textContent = '✗ SAVE FAILED'; msg.style.color='var(--red)'; }
+});
+
+// ══════════════════════════════════════════
+//  CASE LIST
+// ══════════════════════════════════════════
+async function fetchCaseList() {
+  const body = document.getElementById('caseListBody');
+  body.innerHTML = '<tr><td colspan="5" class="cases-empty">QUERYING REPOSITORY...</td></tr>';
+  const cases = await api('/api/cases');
+  if(!cases.length) { body.innerHTML = '<tr><td colspan="5" class="cases-empty">NO RECORDS FOUND — INITIATE FIRST INVESTIGATION</td></tr>'; return; }
+  body.innerHTML = cases.map(c=>`
+    <tr>
+      <td class="case-id-cell">${esc(c.id)}</td>
+      <td class="case-name-cell">${esc(c.name)}</td>
+      <td><span class="status-badge">ACTIVE</span></td>
+      <td class="case-date-cell">${esc(c.created_at||'—')}</td>
+      <td style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn-open" data-id="${esc(c.id)}">OPEN →</button>
+        <button class="btn-danger del-btn" data-id="${esc(c.id)}">DEL</button>
+      </td>
+    </tr>`).join('');
+  body.querySelectorAll('.btn-open').forEach(b=>b.addEventListener('click',()=>openInvestigation(b.dataset.id)));
+  body.querySelectorAll('.del-btn').forEach(b=>b.addEventListener('click',async()=>{
+    if(!confirm('Delete case '+b.dataset.id+'?')) return;
+    await fetch('/api/cases/'+b.dataset.id,{method:'DELETE'});
+    fetchCaseList();
+  }));
+}
+
+// ══════════════════════════════════════════
+//  NEW CASE
+// ══════════════════════════════════════════
+let pendingCaseName = '';
+document.getElementById('newCaseSubmitBtn').addEventListener('click', () => {
+  const name = document.getElementById('newCaseName').value.trim();
+  if(!name) { document.getElementById('newCaseError').textContent = 'Case identifier required'; return; }
+  pendingCaseName = name;
+  document.getElementById('newCaseError').textContent = '';
+  document.getElementById('modalErrorMsg').textContent = '';
+  document.getElementById('caseFileInput').value = '';
+  document.getElementById('uploadModal').classList.add('open');
+});
+document.getElementById('cancelModal').addEventListener('click',()=>document.getElementById('uploadModal').classList.remove('open'));
+document.getElementById('confirmCreateCase').addEventListener('click', async () => {
+  const file = document.getElementById('caseFileInput').files[0];
+  if(!file) { document.getElementById('modalErrorMsg').textContent = 'CDR file required'; return; }
+  const fd = new FormData();
+  fd.append('case_name', pendingCaseName);
+  fd.append('file', file);
+  document.getElementById('modalErrorMsg').textContent = 'PROCESSING...';
+  const r = await fetch('/api/cases',{method:'POST',body:fd});
+  const d = await r.json();
+  if(!r.ok) { document.getElementById('modalErrorMsg').textContent = d.error||'Creation failed'; return; }
+  document.getElementById('uploadModal').classList.remove('open');
+  document.getElementById('newCaseName').value = '';
+  openInvestigation(d.id);
+});
+
+// ══════════════════════════════════════════
+//  OPEN INVESTIGATION
+// ══════════════════════════════════════════
+async function openInvestigation(caseId) {
+  currentCaseId = caseId;
+  const caseData = await api('/api/cases/'+caseId);
+  const badge = document.getElementById('headerCaseBadge');
+  document.getElementById('headerCaseId').textContent = caseData.name || caseId;
+  badge.style.display = 'flex';
+  document.getElementById('landingPage').style.display = 'none';
+  const dp = document.getElementById('dashboardPage');
+  dp.style.display = 'flex';
+  // reset tabs
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector('.tab-btn[data-view="records"]').classList.add('active');
+  await loadMetrics();
+  renderView('records');
+}
+
+document.getElementById('backBtn').addEventListener('click', () => {
+  document.getElementById('dashboardPage').style.display = 'none';
+  document.getElementById('headerCaseBadge').style.display = 'none';
+  document.getElementById('landingPage').style.display = 'flex';
+  currentCaseId = null;
+  fetchCaseList();
+  document.querySelectorAll('.lnav-item').forEach(i=>i.classList.remove('active'));
+  document.querySelector('.lnav-item[data-panel="list"]').classList.add('active');
+  document.querySelectorAll('.landing-panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById('panelList').classList.add('active');
+});
+
+// ══════════════════════════════════════════
+//  METRICS
+// ══════════════════════════════════════════
+async function loadMetrics() {
+  try {
+    const [analysis, behav, hourly] = await Promise.all([
+      api('/api/analyse_cdr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:currentCaseId})}),
+      api('/api/behavior?case_id='+currentCaseId),
+      api('/api/hourly?case_id='+currentCaseId)
+    ]);
+    if(!analysis.error) {
+      document.getElementById('mCalls').textContent = analysis.summary.total_calls??'—';
+      document.getElementById('mContacts').textContent = analysis.top_contacts?.length??'—';
+      const mins = Math.round((analysis.summary.total_calls*analysis.summary.avg_duration)/60);
+      document.getElementById('mMinutes').textContent = mins;
+    }
+    document.getElementById('mAnomalies').textContent = behav.summary?.total_anomalies??'—';
+    if(hourly.length) {
+      const pk = hourly.reduce((a,b)=>a.count>b.count?a:b);
+      document.getElementById('mPeak').textContent = String(pk.hour).padStart(2,'0')+':00';
+    }
+  } catch(e){}
+}
+
+// ══════════════════════════════════════════
+//  TAB NAVIGATION
+// ══════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const v = btn.dataset.view;
+    const metricsRibbon = document.getElementById('metricsRibbon');
+    metricsRibbon.style.display = v==='map_view' ? 'none' : 'grid';
+    renderView(v);
+  });
+});
+
+function showMainLoading() {
+  document.getElementById('mainLoading').style.display = 'flex';
+  document.getElementById('mainContent').style.display = 'none';
+  document.getElementById('mainContent').innerHTML = '';
+}
+function showMainContent(html) {
+  document.getElementById('mainLoading').style.display = 'none';
+  const mc = document.getElementById('mainContent');
+  mc.style.display = 'flex';
+  mc.innerHTML = html;
+}
+function setRail(html) {
+  document.getElementById('railContent').innerHTML = html;
+}
+function railStat(key, val) {
+  return `<div class="rail-stat"><div class="rail-stat-key">${key}</div><div class="rail-stat-val">${val}</div></div>`;
+}
+
+async function renderView(view) {
+  Object.values(charts).forEach(c=>{ try{c.destroy();}catch(e){} });
+  charts = {};
+  showMainLoading();
+  switch(view) {
+    case 'records': await vRecords(); break;
+    case 'top_contacts': await vTopContacts(); break;
+    case 'timeline': await vTimeline(); break;
+    case 'duration': await vDuration(); break;
+    case 'heatmap': await vHeatmap(); break;
+    case 'radar': await vRadar(); break;
+    case 'map_view': await vMap(); break;
+  }
+}
+
+// ══════════════════════════════════════════
+//  RECORDS
+// ══════════════════════════════════════════
+async function vRecords() {
+  const res = await api(`/api/records?case_id=${currentCaseId}&page=1&page_size=50`);
+  if(res.error) { showMainContent(`<div class="error-state">${esc(res.error)}</div>`); return; }
+  const rows = res.records.map(r=>{
+    const tl = (r.call_type||'call').toLowerCase();
+    const cls = tl.includes('sms')?'type-sms':tl.includes('miss')?'type-missed':'type-call';
+    return `<tr>
+      <td>${esc(r.call_datetime)}</td>
+      <td>${esc(r.called_number)}</td>
+      <td>${r.duration_seconds}s</td>
+      <td><span class="type-pill ${cls}">${esc(r.call_type||'CALL').toUpperCase()}</span></td>
+    </tr>`;
+  }).join('');
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Call Records</span>
+      <span class="panel-count">${res.total} TOTAL</span>
+    </div>
+    <div class="panel-body">
+      <table class="data-table">
+        <thead><tr><th>Timestamp</th><th>Number</th><th>Duration</th><th>Type</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`);
+  setRail(`
+    <div class="rail-label">Records Summary</div>
+    ${railStat('Total Records', res.total)}
+    ${railStat('Showing', Math.min(50,res.total)+' records')}
+    <div class="rail-insight" style="margin-top:12px;">Each record represents a single communication event. Use other analysis modules to surface patterns.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  TOP CONTACTS
+// ══════════════════════════════════════════
+async function vTopContacts() {
+  const freq = await api(`/api/frequency?case_id=${currentCaseId}`);
+  const top = freq.slice(0,12);
+  const total = top.reduce((a,b)=>a+b.call_count,0);
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Contact Frequency</span>
+      <span class="panel-count">TOP ${top.length}</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="chartContacts"></canvas></div>`);
+  charts.contacts = new Chart(document.getElementById('chartContacts').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels: top.map(c=>c.called_number.slice(-10)),
+      datasets:[{
+        data: top.map(c=>c.call_count),
+        backgroundColor: top.map((_,i)=>i===0?'rgba(0,212,255,0.7)':'rgba(0,212,255,0.25)'),
+        borderColor: top.map((_,i)=>i===0?'rgba(0,212,255,1)':'rgba(0,212,255,0.5)'),
+        borderWidth: 1, borderRadius: 2
+      }]
+    },
+    options:{
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#0c0f16',titleColor:'#c8d6e5',bodyColor:'#7a92b0',borderColor:'#1f2738',borderWidth:1}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:11}}},
+        y:{grid:{display:false},ticks:{color:'#c8d6e5',font:{family:'IBM Plex Mono',size:11}}}
+      }
+    }
+  });
+  const top1 = top[0];
+  setRail(`
+    <div class="rail-label">Contact Analysis</div>
+    ${railStat('Dominant Contact', top1?.called_number||'—')}
+    ${railStat('Interaction Count', top1?.call_count||'—')}
+    ${railStat('Network Share', top1?Math.round((top1.call_count/total)*100)+'%':'—')}
+    <div class="rail-insight" style="margin-top:12px;">High-frequency contacts may indicate key network nodes or coordination partners. Investigate independently.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  TIMELINE
+// ══════════════════════════════════════════
+async function vTimeline() {
+  const data = await api('/api/daily_timeline',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:currentCaseId})});
+  const n = 21;
+  const dates = data.dates.slice(-n);
+  const calls = data.calls.slice(-n);
+  const sms = data.sms.slice(-n);
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Communication Timeline</span>
+      <span class="panel-count">LAST ${dates.length} DAYS</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="chartTimeline"></canvas></div>`);
+  charts.timeline = new Chart(document.getElementById('chartTimeline').getContext('2d'),{
+    type:'line',
+    data:{
+      labels: dates,
+      datasets:[
+        {label:'Voice Calls',data:calls,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.06)',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#00d4ff',pointBorderColor:'#07090d',borderWidth:1.5},
+        {label:'SMS',data:sms,borderColor:'#f59e0b',backgroundColor:'rgba(245,158,11,0.06)',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#f59e0b',pointBorderColor:'#07090d',borderWidth:1.5}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:10},boxWidth:10}},tooltip:{backgroundColor:'#0c0f16',titleColor:'#c8d6e5',bodyColor:'#7a92b0',borderColor:'#1f2738',borderWidth:1}},
+      scales:{
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:10}}},
+        x:{grid:{display:false},ticks:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:10},maxTicksLimit:10}}
+      }
+    }
+  });
+  const totals = calls.map((v,i)=>v+sms[i]);
+  const maxIdx = totals.indexOf(Math.max(...totals));
+  setRail(`
+    <div class="rail-label">Timeline Insights</div>
+    ${railStat('Peak Day', dates[maxIdx]||'—')}
+    ${railStat('Max Events', Math.max(...totals))}
+    ${railStat('Avg Daily Calls', Math.round(calls.reduce((a,b)=>a+b,0)/Math.max(calls.length,1)))}
+    <div class="rail-insight" style="margin-top:12px;">Sudden spikes in volume warrant investigation. Correlate with known events or external timelines.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  DURATION
+// ══════════════════════════════════════════
+async function vDuration() {
+  const res = await api('/api/forensic_anomalies',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:currentCaseId,analysis_type:'call_length'})});
+  const durations = (res.data||[]).map(d=>d.duration_sec);
+  const bins = [0,5,30,60,300,600,1800,Infinity];
+  const labels = ['<5s','5-30s','30-60s','1-5m','5-10m','10-30m','>30m'];
+  const counts = new Array(labels.length).fill(0);
+  durations.forEach(d=>{ for(let i=0;i<bins.length-1;i++) if(d>=bins[i]&&d<bins[i+1]){counts[i]++;break;} });
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Duration Distribution</span>
+      <span class="panel-count">${durations.length} CALLS</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="chartDuration"></canvas></div>`);
+  charts.duration = new Chart(document.getElementById('chartDuration').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        data:counts,
+        backgroundColor: counts.map((_,i)=>i<=1?'rgba(239,68,68,0.5)':i>=5?'rgba(245,158,11,0.5)':'rgba(0,212,255,0.3)'),
+        borderColor: counts.map((_,i)=>i<=1?'rgba(239,68,68,0.8)':i>=5?'rgba(245,158,11,0.8)':'rgba(0,212,255,0.6)'),
+        borderWidth:1, borderRadius:2
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#0c0f16',titleColor:'#c8d6e5',bodyColor:'#7a92b0',borderColor:'#1f2738',borderWidth:1}},
+      scales:{
+        y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:10}}},
+        x:{grid:{display:false},ticks:{color:'#c8d6e5',font:{family:'IBM Plex Mono',size:10}}}
+      }
+    }
+  });
+  const short = counts[0]+counts[1];
+  const long = counts[5]+(counts[6]||0);
+  const maxLabel = labels[counts.indexOf(Math.max(...counts))];
+  setRail(`
+    <div class="rail-label">Duration Flags</div>
+    ${railStat('Very Short (<30s)', short+' calls')}
+    ${railStat('Long (>10 min)', long+' calls')}
+    ${railStat('Most Common Band', maxLabel)}
+    <div class="rail-insight" style="margin-top:12px;"><span style="color:var(--red);">Red</span> bars indicate potentially anomalous very-short calls (possible signalling). <span style="color:var(--amber);">Amber</span> indicates unusually prolonged calls.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  HEATMAP
+// ══════════════════════════════════════════
+async function vHeatmap() {
+  const res = await api('/api/analyse_cdr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:currentCaseId})});
+  const {days,hours,data} = res.heatmap;
+  const flat = data.flat();
+  const maxVal = Math.max(...flat,1);
+  const color = v => {
+    const t = v/maxVal;
+    if(t===0) return 'rgba(255,255,255,0.03)';
+    if(t<0.25) return `rgba(0,127,163,${0.3+t})`;
+    if(t<0.6) return `rgba(0,212,255,${0.3+t*0.5})`;
+    return `rgba(0,212,255,${0.7+t*0.3})`;
+  };
+  const rows = days.map((day,i)=>{
+    const cells = hours.map((h,j)=>`<div class="hm-cell" style="background:${color(data[i][j])};" title="${day} ${h}:00 → ${data[i][j]} events"></div>`).join('');
+    return `<div style="display:flex;align-items:center;gap:3px;">
+      <span style="font-family:var(--mono);font-size:9px;color:var(--text3);width:60px;text-align:right;padding-right:8px;flex-shrink:0;">${day.slice(0,3).toUpperCase()}</span>
+      <div style="display:grid;grid-template-columns:repeat(24,1fr);gap:3px;flex:1;">${cells}</div>
+    </div>`;
+  }).join('');
+  const hourLabels = Array.from({length:24},(_,i)=>`<span style="flex:1;text-align:center;font-family:var(--mono);font-size:8px;color:var(--text3);">${i}</span>`).join('');
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Activity Heat Map</span>
+      <span class="panel-count">7 DAYS × 24 HRS</span>
+    </div>
+    <div class="panel-body" style="padding:20px;">
+      <div style="margin-left:68px;display:flex;margin-bottom:4px;">${hourLabels}</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">${rows}</div>
+      <div style="margin-top:12px;display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text3);">LOW</span>
+        <div style="width:100px;height:6px;background:linear-gradient(to right,rgba(255,255,255,0.03),rgba(0,212,255,0.4),rgba(0,212,255,1));border-radius:2px;"></div>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text3);">HIGH</span>
+      </div>
+    </div>`);
+  let mhv=0,mhi=0, mdv=0,mdi=0;
+  hours.forEach((_,j)=>{ let s=0; days.forEach((_,i)=>s+=data[i][j]); if(s>mhv){mhv=s;mhi=j;} });
+  days.forEach((_,i)=>{ let s=data[i].reduce((a,b)=>a+b,0); if(s>mdv){mdv=s;mdi=i;} });
+  setRail(`
+    <div class="rail-label">Pattern Analysis</div>
+    ${railStat('Peak Hour', String(mhi).padStart(2,'0')+':00')}
+    ${railStat('Busiest Day', days[mdi]||'—')}
+    ${railStat('Max Events/Cell', maxVal)}
+    <div class="rail-insight" style="margin-top:12px;">Concentrated activity during late-night hours (22:00–05:00) may indicate clandestine communications or coordination across time zones.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  RADAR
+// ══════════════════════════════════════════
+async function vRadar() {
+  const data = await api('/api/radar_data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({case_id:currentCaseId})});
+  showMainContent(`
+    <div class="panel-head">
+      <span class="panel-head-title">Anomaly Radar</span>
+      <span class="panel-count">6 VECTORS</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="chartRadar"></canvas></div>`);
+  charts.radar = new Chart(document.getElementById('chartRadar').getContext('2d'),{
+    type:'radar',
+    data:{
+      labels: data.labels,
+      datasets:[
+        {label:'Subject',data:data.actual,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,0.1)',pointBackgroundColor:'#00d4ff',pointBorderColor:'#07090d',pointRadius:4,borderWidth:1.5},
+        {label:'Baseline',data:data.baseline,borderColor:'rgba(245,158,11,0.5)',backgroundColor:'rgba(245,158,11,0.03)',pointBackgroundColor:'#f59e0b',pointBorderColor:'#07090d',pointRadius:3,borderWidth:1,borderDash:[4,4]}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#7a92b0',font:{family:'IBM Plex Mono',size:10},boxWidth:10}},tooltip:{backgroundColor:'#0c0f16',titleColor:'#c8d6e5',bodyColor:'#7a92b0',borderColor:'#1f2738',borderWidth:1}},
+      scales:{r:{ticks:{stepSize:2,color:'#3d5270',backdropColor:'transparent',font:{family:'IBM Plex Mono',size:9}},grid:{color:'rgba(255,255,255,0.05)'},pointLabels:{color:'#c8d6e5',font:{family:'IBM Plex Mono',size:10}}}}
+    }
+  });
+  const maxIdx = data.actual.indexOf(Math.max(...data.actual));
+  const totalScore = data.actual.reduce((a,b)=>a+b,0);
+  const baseScore = data.baseline.reduce((a,b)=>a+b,0);
+  setRail(`
+    <div class="rail-label">Threat Vectors</div>
+    ${railStat('Highest Risk Vector', data.labels[maxIdx]||'—')}
+    ${railStat('Vector Score', (data.actual[maxIdx]||0).toFixed(1)+' / 10')}
+    ${railStat('Total Score', totalScore.toFixed(1)+' (baseline: '+baseScore.toFixed(1)+')')}
+    <div class="rail-insight" style="margin-top:12px;">Vectors significantly above baseline indicate anomalous patterns. <span style="color:var(--cyan);">Solid line</span> = subject profile. <span style="color:var(--amber);">Dashed</span> = typical baseline.</div>`);
+}
+
+// ══════════════════════════════════════════
+//  MAP
+// ══════════════════════════════════════════
+let locMap = null, locMarker = null, locCircle = null;
+async function vMap() {
+  document.getElementById('mainLoading').style.display = 'none';
+  const mc = document.getElementById('mainContent');
+  mc.style.display = 'flex';
+  mc.innerHTML = `<div id="mapContainer"></div>`;
+  if(locMap) { locMap.remove(); locMap=null; }
+  locMap = L.map('mapContainer').setView([20.5937,78.9629],5);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OSM © CARTO'}).addTo(locMap);
+  setTimeout(()=>locMap.invalidateSize(),100);
+  setRail(`
+    <div class="rail-label">Geolocation Engine</div>
+    <div class="loc-file-zone" id="towerDropZone">
+      <div class="loc-file-zone-text">UPLOAD TOWER CSV/XLSX</div>
+    </div>
+    <div id="locStatus" style="font-family:var(--mono);font-size:11px;color:var(--text3);margin-top:12px;">Awaiting tower data...</div>
+    <div id="locStats" style="margin-top:12px;display:none;">
+      <div class="rail-label">Fix Data</div>
+      <div id="locStatBody"></div>
+    </div>
+    <div class="rail-insight" style="margin-top:12px;">Provide a CSV/XLSX with MCC, MNC, LAC, CellID columns for cell-tower triangulation via Unwired Labs or OpenCellID API.</div>`);
+  document.getElementById('towerDropZone').addEventListener('click',()=>document.getElementById('locTowerFile').click());
+  if(!window._towerListenerAttached) {
+    window._towerListenerAttached = true;
+    document.getElementById('locTowerFile').addEventListener('change', async e => {
+      const file = e.target.files[0]; if(!file) return;
+      const status = document.getElementById('locStatus');
+      status.textContent = 'PROCESSING TOWERS...'; status.style.color='var(--cyan)';
+      const fd = new FormData(); fd.append('file',file);
+      try {
+        const tw = await (await fetch('/api/upload_towers',{method:'POST',body:fd})).json();
+        if(tw.error) throw new Error(tw.error);
+        const tok = await api('/api/load_token');
+        const loc = await (await fetch('/api/estimate_location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({towers:tw.towers,unwired_token:tok.unwired_token,opencellid_token:tok.opencellid_token})})).json();
+        if(loc.error) throw new Error(loc.error);
+        status.innerHTML = `FIX ACQUIRED<br><span style="color:var(--text);">${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}</span><br><span style="color:var(--text2);">Accuracy: ±${Math.round(loc.accuracy)}m</span>`;
+        status.style.color='var(--green)';
+        const statsEl = document.getElementById('locStats');
+        document.getElementById('locStatBody').innerHTML = railStat('Towers Analysed',tw.count)+railStat('Accuracy Radius',Math.round(loc.accuracy)+'m');
+        statsEl.style.display='block';
+        if(locMarker) locMap.removeLayer(locMarker);
+        if(locCircle) locMap.removeLayer(locCircle);
+        locMarker = L.marker([loc.lat,loc.lon],{
+          icon: L.divIcon({className:'',html:`<div style="width:12px;height:12px;background:var(--cyan);border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 12px var(--cyan);"></div>`})
+        }).addTo(locMap).bindPopup(`<b>${loc.lat.toFixed(5)}, ${loc.lon.toFixed(5)}</b><br>±${Math.round(loc.accuracy)}m`).openPopup();
+        locCircle = L.circle([loc.lat,loc.lon],{radius:loc.accuracy,color:'#00d4ff',weight:1,opacity:0.5,fillOpacity:0.06}).addTo(locMap);
+        locMap.setView([loc.lat,loc.lon],13);
+      } catch(err) { status.textContent='ERROR: '+err.message; status.style.color='var(--red)'; }
+    });
+  }
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  loadCredentials();
+});
+</script>
+</body>
+</html>
